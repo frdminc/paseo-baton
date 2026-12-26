@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSuperseded, noteRowRevision } from "../client/row-revisions";
+import { isSuperseded, markAwaitingContinue, noteRowRevision, takeAwaitingContinue } from "../client/row-revisions";
 import { handoffRowKey, revisionItemId } from "../server/row-ids";
 
 describe("row revisions", () => {
@@ -24,5 +24,16 @@ describe("row revisions", () => {
     expect(handoffRowKey("a", revisionItemId("baton:a:500", 9))).toBe(500);
     expect(handoffRowKey("a", "baton:a:500")).toBe(500);
     expect(handoffRowKey("a", "baton:a:500:x")).toBeUndefined();
+  });
+
+  it("opens a continued agent at most once when awaited and ignores cleared or uncontinued rows", () => {
+    markAwaitingContinue("c", true);
+    expect(takeAwaitingContinue({ agentId: "c", usedPercent: 50 })).toBeUndefined();
+    expect(takeAwaitingContinue({ agentId: "c", usedPercent: 50, continuedAgentId: "next-1" })).toBe("next-1");
+    expect(takeAwaitingContinue({ agentId: "c", usedPercent: 50, continuedAgentId: "next-1" })).toBeUndefined();
+
+    markAwaitingContinue("d", true);
+    markAwaitingContinue("d", false);
+    expect(takeAwaitingContinue({ agentId: "d", usedPercent: 50, continuedAgentId: "next-2" })).toBeUndefined();
   });
 });

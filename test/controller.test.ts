@@ -746,6 +746,63 @@ describe("BatonController", () => {
       expect(revisions[1]).toBeGreaterThan(revisions[0]);
       await controller.dispose();
     });
+
+    it("skips re-appending on recovery when the timeline already holds the current row (revised or legacy)", async () => {
+      for (const existing of [
+        {
+          type: "plugin",
+          id: `baton:agent-a:${NOW}:42`,
+          kind: "baton-ready",
+          version: 1,
+          data: { agentId: "agent-a", path: HANDOFF_PATH, rowId: `baton:agent-a:${NOW}`, revision: 42 },
+        },
+        {
+          type: "plugin",
+          id: `baton:agent-a:${NOW}`,
+          kind: "baton-ready",
+          version: 1,
+          data: { agentId: "agent-a", path: HANDOFF_PATH },
+        },
+      ]) {
+        const controller = makeController(
+          memoryIo({
+            [STATE_FILE]: JSON.stringify({ "agent-a": doneEntry() }),
+            [HANDOFF_PATH]: "# Task\n\nFix the bug.",
+          }),
+        );
+        const { paseo, appended } = stubPaseo({ history: { "agent-a": [existing] } });
+        await controller.wake(paseo as never, ["wks-a"]);
+        expect(appended).toHaveLength(0);
+        await controller.dispose();
+      }
+    });
+
+    it("appends a new revision on recovery when the row is missing or lacks continuedAgentId", async () => {
+      const stale = {
+        type: "plugin",
+        id: `baton:agent-a:${NOW}:42`,
+        kind: "baton-ready",
+        version: 1,
+        data: { agentId: "agent-a", path: HANDOFF_PATH, rowId: `baton:agent-a:${NOW}`, revision: 42 },
+      };
+      const histories: Record<string, unknown[]>[] = [{}, { "agent-a": [stale] }];
+      for (const history of histories) {
+        const controller = makeController(
+          memoryIo({
+            [STATE_FILE]: JSON.stringify({
+              "agent-a": { ...doneEntry(), continuedAgentId: "agent-continued" },
+            }),
+            [HANDOFF_PATH]: "# Task\n\nFix the bug.",
+          }),
+        );
+        const { paseo, appended } = stubPaseo({ history });
+        await controller.wake(paseo as never, ["wks-a"]);
+        expect(appended).toHaveLength(1);
+        expect(rowIdOf(appended[0])).toBe(`baton:agent-a:${NOW}`);
+        expect((appended[0].data as { continuedAgentId?: string }).continuedAgentId).toBe("agent-continued");
+        await controller.dispose();
+      }
+    });
   });
 
   describe("handoffs named by the agent's own timeline", () => {

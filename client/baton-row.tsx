@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { z } from "zod";
 import { batonRowSchema } from "../shared/baton";
-import { useSupersededRow } from "./row-revisions";
+import { markAwaitingContinue, takeAwaitingContinue, useSupersededRow } from "./row-revisions";
 
 type BatonRowData = z.output<typeof batonRowSchema>;
 
@@ -22,12 +22,6 @@ export function setBatonRowActions(next: Partial<BatonRowActions>): void {
   actions = next;
 }
 
-/**
- * Agents whose "Create and continue" was clicked here. The click lands on one revision of the threshold row and the
- * new agent is reported by a later one, so this outlives the row.
- */
-const awaitingContinue = new Set<string>();
-
 /** The catch for a row's action: logs the failure, so the row can carry on. */
 function logFailure(action: string) {
   return (error: unknown) => {
@@ -44,21 +38,21 @@ export function BatonRow({ item, theme, layout }: PluginTimelineItemProps<BatonR
   // The new agent opens when a row reports it after a "Create and continue" click, and only then, so a row that is
   // merely re-read later does not open anything.
   useEffect(() => {
-    if (!data.continuedAgentId || !awaitingContinue.delete(data.agentId)) return;
+    const target = takeAwaitingContinue(data);
+    if (!target) return;
     const open = actions.openAgent;
-    if (open) void open(data.continuedAgentId).catch(logFailure("opening the continued agent"));
+    if (open) void open(target).catch(logFailure("opening the continued agent"));
   }, [data.agentId, data.continuedAgentId]);
   // "Create handoff" and "Create and continue" share this. The button shows its phase until the write finishes.
   function runCreate(continueAfter: boolean): void {
     const create = actions.createThresholdHandoff;
     if (!create || creating !== null) return;
     setCreating(continueAfter ? "continue" : "create");
-    if (continueAfter) awaitingContinue.add(data.agentId);
-    else awaitingContinue.delete(data.agentId);
+    markAwaitingContinue(data.agentId, continueAfter);
     void create(data.agentId, continueAfter)
       .then(() => setCreating(null))
       .catch((error: unknown) => {
-        awaitingContinue.delete(data.agentId);
+        markAwaitingContinue(data.agentId, false);
         setCreating(null);
         logFailure(continueAfter ? "create and continue" : "create handoff")(error);
       });

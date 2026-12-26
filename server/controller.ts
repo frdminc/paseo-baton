@@ -290,7 +290,7 @@ export class BatonController {
     if (!reachesThreshold(usage, effectivePercent, fallbackTokens)) return;
     // The prompt is a threshold row with two actions until the user clicks one. No file is written and no agent is
     // opened here. The context counts as prompted only once the row is written; a failed write is retried next turn.
-    // A second write for the same agent replaces the row in place, so an overlap cannot show two prompts.
+    // A second write for the same agent supersedes the earlier revision, so an overlap cannot show two prompts.
     if (await this.writeThresholdRow(agent.id)) this.contextState.markThresholdFired(agent.id);
   }
 
@@ -1465,8 +1465,8 @@ export class BatonController {
     agentId: string,
     data: BatonRowData,
   ): Promise<void> {
-    // One row per handoff: idleSince is stable for the entry's life, so continuing updates the row in
-    // place, while a later handoff for the same agent gets its own row instead of reusing the old one.
+    // One row per handoff: idleSince is stable for the entry's life, so continuing supersedes the
+    // earlier revision, while a later handoff for the same agent gets its own row instead of reusing the old one.
     const entry = this.entries.get(agentId);
     const rowKey = entry?.idleSince ?? 0;
     // Facts the entry already holds stay on the row, even when this write does not restate them.

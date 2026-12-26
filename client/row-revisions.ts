@@ -4,6 +4,23 @@ import type { BatonRowData } from "../shared/baton";
 /** The newest revision seen of each logical row. */
 const newest = new Map<string, number>();
 const listeners = new Set<() => void>();
+/**
+ * Agents whose "Create and continue" was clicked here. The click lands on one revision of the threshold row and the
+ * new agent is reported by a later one (which may live outside the loaded window), so this lives at module scope.
+ */
+const awaitingContinue = new Set<string>();
+
+/** Marks whether this client is waiting to open the continued agent for `agentId`. */
+export function markAwaitingContinue(agentId: string, waiting: boolean): void {
+  if (waiting) awaitingContinue.add(agentId);
+  else awaitingContinue.delete(agentId);
+}
+
+/** Returns and clears the continued agent id if this client was waiting for it. */
+export function takeAwaitingContinue(data: BatonRowData): string | undefined {
+  if (!data.continuedAgentId || !awaitingContinue.delete(data.agentId)) return undefined;
+  return data.continuedAgentId;
+}
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
