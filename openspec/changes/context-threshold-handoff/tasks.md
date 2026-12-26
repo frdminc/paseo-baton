@@ -38,11 +38,11 @@
 
 ## 7. Integration check
 
-- [ ] 7.1 Run the threshold end to end in the live app: trigger the prompt in a real session, click each action, and confirm the handoff file and continue behaviour match the spec scenarios
+- [x] 7.1 Run the threshold end to end in the live app: trigger the prompt in a real session, click each action, and confirm the handoff file and continue behaviour match the spec scenarios
 
 ## Workflow follow-up
 
 - Archive the change after the project's review requirements are satisfied.
 - Verify the archived specs match the behaviour seen in task 7.1.
 
-> Status after implementation: 1.1 (live `lastUsage` probe) passed for Claude and OpenCode. 7.1 (live E2E in the app) remains open for a real session; everything else is done in unit tests.
+> The live `lastUsage` probe for task 1.1 passed for Claude and OpenCode. On 2026-12-15, task 7.1 passed in Paseo 0.20.0 with two Claude Haiku 4.5 sessions. The isolated test used a 10% threshold. Both sessions showed the prompt and the Baton chip at 37% of a 200,000-token context window. Both actions saved handoff files. **Create handoff** opened no successor, and **Create and continue** opened exactly one successor with the handoff text in its first prompt.
